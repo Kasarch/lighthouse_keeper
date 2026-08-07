@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lighthouse_keeper}
+      POSTGRES_USER: ${POSTGRES_USER:-lighthouse_keeper}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lighthouse_keeper}
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  backend:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DEBUG: 'true'
+      SECURE_SSL_REDIRECT: 'false'
+      SECRET_KEY: ${SECRET_KEY:-local-development-only}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lighthouse_keeper}:${POSTGRES_PASSWORD:-lighthouse_keeper}@db:5432/${POSTGRES_DB:-lighthouse_keeper}
+    ports:
+      - '8000:8000'
+
+volumes:
+  postgres_data:

@@ -1,0 +1,16 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block bodyclass %}{{ block.super }} login{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <p>{% translate "Для доступа к панели администратора используйте учётную запись Яндекса." %}</p>
+  <p>
+    <a class="button" href="{% url 'admin-yandex-login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
+      {% translate "Войти через Яндекс" %}
+    </a>
+  </p>
+</div>
+{% endblock %}

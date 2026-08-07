@@ -38,6 +38,7 @@ def positive_int(name: str, default: int) -> int:
 YANDEX_OAUTH_CLIENT_ID = env('YANDEX_OAUTH_CLIENT_ID')
 YANDEX_OAUTH_CLIENT_SECRET = env('YANDEX_OAUTH_CLIENT_SECRET')
 YANDEX_OAUTH_REDIRECT_URI = required_url('YANDEX_OAUTH_REDIRECT_URI')
+YANDEX_ADMIN_OAUTH_REDIRECT_URI = required_url('YANDEX_ADMIN_OAUTH_REDIRECT_URI')
 OAUTH_STATE_MAX_AGE_SECONDS = positive_int('OAUTH_STATE_MAX_AGE_SECONDS', 300)
 AUTH_EXCHANGE_CODE_MAX_AGE_SECONDS = positive_int('AUTH_EXCHANGE_CODE_MAX_AGE_SECONDS', 60)
 JWT_ACCESS_LIFETIME_MINUTES = positive_int('JWT_ACCESS_LIFETIME_MINUTES', 15)
@@ -73,7 +74,7 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -148,5 +149,7 @@ SPECTACULAR_SETTINGS = {
 }
 
 SESSION_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SECURE = not DEBUG
 SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=not DEBUG)

@@ -26,11 +26,14 @@ def normalize_profile(data: Mapping[str, Any]) -> OAuthProfile:
 
 
 class YandexOAuthProvider:
+    def __init__(self, redirect_uri: str | None = None) -> None:
+        self.redirect_uri = redirect_uri or settings.YANDEX_OAUTH_REDIRECT_URI
+
     def _client(self) -> OAuth2Session:
         return OAuth2Session(
             client_id=settings.YANDEX_OAUTH_CLIENT_ID,
             client_secret=settings.YANDEX_OAUTH_CLIENT_SECRET,
-            redirect_uri=settings.YANDEX_OAUTH_REDIRECT_URI,
+            redirect_uri=self.redirect_uri,
             scope='login:avatar',
         )
 

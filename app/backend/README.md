@@ -64,6 +64,67 @@ loaded from PostgreSQL for every authenticated request.
 
 The automated suite mocks Yandex completely; it does not validate real Yandex credentials.
 
+## Роли, группы и permissions
+
+Поддерживаются три роли. Роль является источником истины для одноимённой системной группы и `is_staff`:
+
+| Роль | Группа | `is_staff` |
+| --- | --- | ---: |
+| `player` | `player` | `False` |
+| `master` | `master` | `False` |
+| `admin` | `admin` | `True` |
+
+Суперпользователь всегда сохраняет `is_staff=True` независимо от роли. `is_superuser` не меняется при обычной смене
+роли: обычный `admin` получает доступ к Django Admin, но его разрешения определяются группой, тогда как superuser
+обходит стандартные проверки model permissions.
+
+Data migration создаёт системные группы и синхронизирует существующих пользователей. Permissions этих групп
+настраиваются вручную через Django Admin; приложение не создаёт и не перезаписывает их. После настройки их можно
+зафиксировать в fixture:
+
+```bash
+poetry run python src/manage.py dumpdata auth.group \
+  --natural-foreign \
+  --natural-primary \
+  --indent 2 \
+  --output src/users/fixtures/groups.json
+```
+
+Загрузить подготовленную fixture можно командой:
+
+```bash
+poetry run python src/manage.py loaddata groups
+```
+
+Смена роли поддерживается через Django Admin или сервис `change_user_role`. Неролевые группы и индивидуальные
+permissions сохраняются. Прямой `QuerySet.update(role=...)` не поддерживает синхронизацию и использоваться не должен.
+
+## Вход в Django Admin через Яндекс
+
+Добавьте в настройках приложения Яндекс OAuth отдельный callback URL:
+
+```text
+http://localhost:8000/admin/login/yandex/callback/
+```
+
+И настройте окружение:
+
+```dotenv
+YANDEX_ADMIN_OAUTH_REDIRECT_URI=http://localhost:8000/admin/login/yandex/callback/
+```
+
+Пользователь должен сначала пройти основной OAuth-вход, чтобы в базе появились `User` и связанный `OAuthAccount`.
+Успешный вход через Яндекс сам по себе не выдаёт административных прав. Назначьте их существующей Yandex identity:
+
+```bash
+poetry run python src/manage.py grant_admin <yandex-id>
+```
+
+После этого откройте <http://localhost:8000/admin/> и нажмите «Войти через Яндекс». Admin-flow использует стандартную
+Django session-cookie; публичный API использует JWT. Provider access/refresh tokens не сохраняются. Парольная форма
+скрыта, поскольку пользователи проекта имеют unusable password. Автоматические тесты подменяют Яндекс и не являются
+проверкой реальных OAuth credentials.
+
 Run the project checks with:
 
 ```bash

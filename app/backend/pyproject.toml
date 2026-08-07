@@ -1,0 +1,115 @@
+[project]
+name = "lighthouse-keeper-backend"
+version = "0.1.0"
+description = "Backend for the Lighthouse Keeper web application"
+requires-python = ">=3.13,<3.14"
+dependencies = ["django (>=5.2,<6.0)", "djangorestframework (>=3.17.2,<4.0.0)", "psycopg[binary] (>=3.3.4,<4.0.0)", "django-environ (>=0.14.0,<0.15.0)", "drf-spectacular (>=0.30.0,<0.31.0)", "django-filter (>=26.1,<27.0)", "djangorestframework-simplejwt (>=5.5.1,<6.0.0)", "pillow (>=12.3.0,<13.0.0)", "gunicorn (>=26.0.0,<27.0.0)"]
+
+[tool.poetry]
+package-mode = false
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.1.1"
+pytest-django = "^4.13.0"
+pytest-cov = "^7.1.0"
+ruff = "^0.16.1"
+mypy = "^2.3.0"
+django-stubs = "^6.0.8"
+djangorestframework-stubs = "^3.17.1"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+extend-exclude = [
+    "venv",
+    ".venv",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "*.egg-info",
+    "src/**/migrations/*.py",
+]
+
+[tool.ruff.format]
+quote-style = "single"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "W",
+    "F",
+    "I",
+    "C4",
+    "C90",
+    "B",
+    "N",
+    "SIM",
+    "T20",
+    "UP",
+    "RUF",
+]
+ignore = [
+    "E501",
+    "C901",
+]
+fixable = ["I", "RUF022", "RUF023", "F401", "UP"]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
+extra-standard-library = ["typing_extensions"]
+known-first-party = ["config"]
+section-order = [
+    "future",
+    "standard-library",
+    "third-party",
+    "first-party",
+    "local-folder",
+]
+no-lines-before = []
+
+[tool.ruff.lint.pep8-naming]
+classmethod-decorators = ["cached_classproperty", "classproperty"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+cache_dir = "/dev/null"
+check_untyped_defs = true
+enable_error_code = ["ignore-without-code"]
+files = ["src"]
+mypy_path = "src"
+plugins = [
+    "mypy_django_plugin.main",
+    "mypy_drf_plugin.main",
+]
+exclude = [
+    "venv",
+    ".venv",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".*\\.egg-info",
+    "src/.*/migrations/.*\\.py",
+]
+
+[tool.django-stubs]
+django_settings_module = "config.settings"
+strict_settings = true
+strict_model_abstract_attrs = true
+
+[[tool.mypy.overrides]]
+module = ["environ"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+pythonpath = ["src"]
+testpaths = ["src"]
+python_files = ["test_*.py", "*_test.py", "tests.py"]
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+]

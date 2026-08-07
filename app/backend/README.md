@@ -2,6 +2,10 @@
 
 The backend uses Python 3.13, Django, Poetry, and PostgreSQL. Run local commands from `app/backend/`.
 
+Authentication is OAuth-only. Yandex proves the external identity; the backend creates its own user and issues
+its own Simple JWT access/refresh pair. Password login, server sessions, JWT cookies, and a token blacklist are not
+used.
+
 ## Local setup
 
 ```bash
@@ -19,6 +23,46 @@ Start PostgreSQL and update `DATABASE_URL` in `.env` if its connection details d
 poetry run python src/manage.py migrate
 poetry run python src/manage.py runserver
 ```
+
+## Yandex OAuth configuration
+
+Create a Yandex OAuth application and register this exact callback URL for local development:
+
+```text
+http://localhost:8000/api/v1/auth/yandex/callback/
+```
+
+Set `YANDEX_OAUTH_CLIENT_ID`, `YANDEX_OAUTH_CLIENT_SECRET`, and `YANDEX_OAUTH_REDIRECT_URI` in the local `.env`.
+The `.env.example` also documents the state, exchange-code, access, and refresh lifetimes. Production must provide all
+OAuth credentials through its environment; secrets have no code fallbacks. Request only the Yandex ID portrait
+permission (`login:avatar`); the stable Yandex ID is always available.
+
+The browser flow is:
+
+1. Request the authorization URL:
+
+   ```bash
+   curl http://localhost:8000/api/v1/auth/yandex/
+   ```
+
+2. Visit `authorization_url` in a browser. Yandex redirects to the backend callback. The backend validates the signed,
+   short-lived `state`, creates or finds the OAuth-only user, and returns `access` and `refresh` as JSON. Provider
+   tokens are never stored, and application JWTs are never placed in a URL.
+
+3. Use the returned access token and refresh the pair when required:
+
+   ```bash
+   curl http://localhost:8000/api/v1/users/me/ -H 'Authorization: Bearer ACCESS_TOKEN'
+   curl -X POST http://localhost:8000/api/v1/auth/refresh/ \
+     -H 'Content-Type: application/json' \
+     -d '{"refresh":"REFRESH_TOKEN"}'
+   ```
+
+Logout means deleting both tokens on the client. There is currently no server blacklist: an issued access token works
+until expiry, except that setting `is_active=False` blocks access and refresh immediately because the current user is
+loaded from PostgreSQL for every authenticated request.
+
+The automated suite mocks Yandex completely; it does not validate real Yandex credentials.
 
 Run the project checks with:
 

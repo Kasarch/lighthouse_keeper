@@ -1,6 +1,10 @@
+from datetime import timedelta
 from pathlib import Path
+from typing import cast
+from urllib.parse import urlparse
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 BACKEND_DIR = BASE_DIR.parent
@@ -15,6 +19,30 @@ DEBUG = env.bool('DEBUG')
 # в норме хосты фильтруются на реверс-прокси, нет необходимости дублировать фильтрацию в приложении
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['*'])
 
+
+def required_url(name: str) -> str:
+    value = cast(str, env(name))
+    parsed = urlparse(value)
+    if parsed.scheme not in {'http', 'https'} or not parsed.netloc:
+        raise ImproperlyConfigured(f'{name} must be an absolute HTTP(S) URL')
+    return value
+
+
+def positive_int(name: str, default: int) -> int:
+    value = cast(int, env.int(name, default=default))
+    if value <= 0:
+        raise ImproperlyConfigured(f'{name} must be greater than zero')
+    return value
+
+
+YANDEX_OAUTH_CLIENT_ID = env('YANDEX_OAUTH_CLIENT_ID')
+YANDEX_OAUTH_CLIENT_SECRET = env('YANDEX_OAUTH_CLIENT_SECRET')
+YANDEX_OAUTH_REDIRECT_URI = required_url('YANDEX_OAUTH_REDIRECT_URI')
+OAUTH_STATE_MAX_AGE_SECONDS = positive_int('OAUTH_STATE_MAX_AGE_SECONDS', 300)
+AUTH_EXCHANGE_CODE_MAX_AGE_SECONDS = positive_int('AUTH_EXCHANGE_CODE_MAX_AGE_SECONDS', 60)
+JWT_ACCESS_LIFETIME_MINUTES = positive_int('JWT_ACCESS_LIFETIME_MINUTES', 15)
+JWT_REFRESH_LIFETIME_DAYS = positive_int('JWT_REFRESH_LIFETIME_DAYS', 30)
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -25,6 +53,8 @@ INSTALLED_APPS = [
     'django_filters',
     'rest_framework',
     'drf_spectacular',
+    'users',
+    'authentication',
 ]
 
 MIDDLEWARE = [
@@ -79,10 +109,11 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+AUTH_USER_MODEL = 'users.User'
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'authentication.jwt.ActiveUserJWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -96,10 +127,23 @@ REST_FRAMEWORK = {
     ],
 }
 
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=JWT_ACCESS_LIFETIME_MINUTES),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=JWT_REFRESH_LIFETIME_DAYS),
+    'ALGORITHM': 'HS256',
+    'SIGNING_KEY': SECRET_KEY,
+    'AUTH_HEADER_TYPES': ('Bearer',),
+    'USER_ID_FIELD': 'id',
+    'USER_ID_CLAIM': 'user_id',
+    'ROTATE_REFRESH_TOKENS': False,
+    'BLACKLIST_AFTER_ROTATION': False,
+}
+
 SPECTACULAR_SETTINGS = {
     'TITLE': 'Lighthouse Keeper API',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
+    'COMPONENT_SPLIT_REQUEST': True,
 }
 
 SESSION_COOKIE_SECURE = not DEBUG

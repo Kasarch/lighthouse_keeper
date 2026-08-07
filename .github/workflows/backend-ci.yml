@@ -1,0 +1,143 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+
+concurrency:
+  group: backend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: app/backend
+
+jobs:
+    backend:
+        name: Backend checks
+        runs-on: ubuntu-latest
+
+        services:
+            postgres:
+                image: postgres:17
+                env:
+                    POSTGRES_USER: lighthouse_keeper
+                    POSTGRES_PASSWORD: lighthouse_keeper
+                    POSTGRES_DB: lighthouse_keeper
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd pg_isready
+                    --health-interval 10s
+                    --health-timeout 5s
+                    --health-retries 5
+        env:
+            DEBUG: true
+            SECRET_KEY: ci-secret-key
+            DATABASE_URL: postgresql://lighthouse_keeper:lighthouse_keeper@localhost:5432/lighthouse_keeper
+            SECURE_SSL_REDIRECT: false
+            YANDEX_OAUTH_CLIENT_ID: replace-me
+            YANDEX_OAUTH_CLIENT_SECRET: replace-me
+            YANDEX_OAUTH_REDIRECT_URI: http://localhost:8000/api/v1/auth/yandex/callback/
+            YANDEX_ADMIN_OAUTH_REDIRECT_URI: http://localhost:8000/admin/login/yandex/callback/
+            OAUTH_STATE_MAX_AGE_SECONDS: 300
+            AUTH_EXCHANGE_CODE_MAX_AGE_SECONDS: 60
+            JWT_ACCESS_LIFETIME_MINUTES: 15
+            JWT_REFRESH_LIFETIME_DAYS: 30
+        steps:
+            - name: checkout repo
+              uses: actions/checkout@v7
+            - name: Set up Python
+              uses: actions/setup-python@v6
+              with:
+                  python-version: '3.12'
+            - name: Install dependencies
+              run: poetry install --all-extras --no-root --no-interaction
+            - name: Check formatting
+              run: poetry run ruff format --check .
+            - name: run linter
+              run: poetry run ruff check .
+            - name: run type checking
+              run: poetry run mypy src
+            - name: apply migrations
+              run: poetry run python manage.py migrate --noinput
+            - name: run tests
+              run: >-
+                poetry run pytest
+                --junitxml=test-results.xml
+                --cov=src
+                --cov-report=term-missing
+                --cov-report=xml:coverage.xml
+                --cov-fail-under=80
+            - name: Generate coverage badge and job summary
+              run: >-
+                poetry run python scripts/generate_coverage_badge.py
+                coverage.xml
+                coverage.svg
+                --junit-xml test-results.xml
+                --summary "$GITHUB_STEP_SUMMARY"
+
+            - name: Upload coverage artifact
+              if: ${{ always() && hashFiles('app/backend/coverage.xml') != '' }}
+              uses: actions/upload-artifact@v4
+              with:
+                name: backend-coverage
+                path: |
+                    app/backend/coverage.xml
+                    app/backend/coverage.svg
+                retention-days: 14
+
+    publish-badge:
+        name: Publish coverage badge
+        needs: backend
+        if: >-
+            (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+            github.ref == 'refs/heads/master' &&
+            github.repository == 'Kasarch/lighthouse_keeper'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+
+        steps:
+            - name: Check out repository history
+              uses: actions/checkout@v7
+              with:
+                fetch-depth: 0
+
+            - name: Download coverage badge
+              uses: actions/download-artifact@v5
+              with:
+                name: backend-coverage
+                path: ${{ runner.temp }}/backend-coverage
+
+            - name: Publish badge branch
+              working-directory: .
+              env:
+                BADGE_SOURCE: ${{ runner.temp }}/backend-coverage/coverage.svg
+                BADGE_WORKTREE: ${{ runner.temp }}/badges-worktree
+              run: |
+                set -euo pipefail
+                test -s "$BADGE_SOURCE"
+                git config user.name "github-actions[bot]"
+                git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+                if git fetch origin badges; then
+                    git worktree add --detach "$BADGE_WORKTREE" origin/badges
+                else
+                    git worktree add --detach "$BADGE_WORKTREE"
+                    git -C "$BADGE_WORKTREE" switch --orphan badges
+                    git -C "$BADGE_WORKTREE" rm -rf --ignore-unmatch .
+                fi
+
+                cp "$BADGE_SOURCE" "$BADGE_WORKTREE/coverage.svg"
+                git -C "$BADGE_WORKTREE" add coverage.svg
+                if git -C "$BADGE_WORKTREE" diff --cached --quiet; then
+                    exit 0
+                fi
+                git -C "$BADGE_WORKTREE" commit -m "Update coverage badge"
+                git -C "$BADGE_WORKTREE" push origin HEAD:badges

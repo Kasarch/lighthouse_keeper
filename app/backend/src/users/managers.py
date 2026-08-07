@@ -1,6 +1,7 @@
 from typing import TYPE_CHECKING, Any
 
 from django.contrib.auth.base_user import BaseUserManager
+from django.db import transaction
 
 if TYPE_CHECKING:
     from users.models import User
@@ -10,10 +11,14 @@ class UserManager(BaseUserManager['User']):
     use_in_migrations = True
 
     def create_user(self, password: str | None = None, **extra_fields: Any) -> 'User':
-        user = self.model(**extra_fields)
-        user.set_unusable_password()
-        user.save(using=self._db)
-        return user
+        from users.services.roles import sync_user_role_access
+
+        with transaction.atomic(using=self._db):
+            user = self.model(**extra_fields)
+            user.set_unusable_password()
+            user.save(using=self._db)
+            sync_user_role_access(user=user)
+            return user
 
     def create_superuser(self, password: str | None = None, **extra_fields: Any) -> 'User':
         extra_fields.setdefault('is_staff', True)

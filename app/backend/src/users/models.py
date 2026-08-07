@@ -11,6 +11,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     class Role(models.TextChoices):
         PLAYER = 'player', 'Player'
         MASTER = 'master', 'Master'
+        ADMIN = 'admin', 'Admin'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     avatar_url = models.URLField(blank=True, default='')

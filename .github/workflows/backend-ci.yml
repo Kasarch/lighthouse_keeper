@@ -67,7 +67,7 @@ jobs:
             - name: run type checking
               run: poetry run mypy src
             - name: apply migrations
-              run: poetry run python manage.py migrate --noinput
+              run: poetry run python src/manage.py migrate --noinput
             - name: run tests
               run: >-
                 poetry run pytest
